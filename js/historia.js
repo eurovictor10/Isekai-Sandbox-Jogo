@@ -660,7 +660,7 @@ const Historia = (() => {
   function olhaPlateia() { const a = Juntos.gente.get(PL.c); if (!gr.papel || !a || a.foi || G.player.dor > .6 || G.player.morto || relogio() - PL.t > 180000) fechaPlateia(); }
 
   const GR = {
-    get papel() { return gr.papel; }, get lideres() { return gr.lid; }, get plateia() { return PL; }, total, foto, limpa, repete, chega, ouve: ouveFala, escoltas, leEscoltas, passo: passoGrupo,
+    get papel() { return gr.papel; }, get lideres() { return gr.lid; }, get plateia() { return PL; }, total, foto, limpa, repete, publica, chega, ouve: ouveFala, escoltas, leEscoltas, passo: passoGrupo,
     liga(papel, envia, fala) { Object.assign(gr, { papel, envia, fala, env: {}, f0: {}, gui: S.guilda, minha: '', lid: {}, pos: {}, pedi: {}, t: 0, tL: 0 }); gr.moch.clear(); gr.larguei.clear(); falas_ = null; gr.f0 = { ...S.flags }; if (papel === 'dono') for (const k in S.m) gr.env[k] = cifra(S.m[k]); },
     // as marcas que vieram com o mundo já são conhecidas: não contar de volta
     conhece() { gr.f0 = { ...S.flags }; }, saiu(c) { gr.moch.delete(c); for (const k in gr.lid) if (gr.lid[k] === c) delete gr.lid[k]; if (PL && PL.c === c) fechaPlateia(); },

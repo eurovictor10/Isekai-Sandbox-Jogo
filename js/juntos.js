@@ -7,11 +7,12 @@
    A campanha é a do dono: as missões andam juntas para a sala inteira (ver "campanha em grupo" em historia.js).
    Cada criatura vive no jogo de quem a fez nascer; nos outros ela é um boneco que segue as notícias. Golpe num boneco vai pela rede até o dono dele,
    e o golpe do bicho num amigo vai até o jogo do amigo, que decide se defendeu, esquivou ou levou.
-   Rede: só a presença da sala (cada um publica um objeto pequeno). Por cima dela corre uma fila numerada com confirmação, para nada se perder.
+   Rede: há duas, com a mesma interface. No site, no programa de PC e no celular é a ligação direta, até 64 pessoas (ligacao.js). Dentro do Claude é a presença
+   da sala, até 6 pessoas: cada um publica um objeto pequeno, e por cima dela corre uma fila numerada com confirmação, para nada se perder.
    Tudo o que chega é dado de outra pessoa: números são conferidos, nomes passam por textContent e chave desconhecida é ignorada.
    Juntos.on · Juntos.visita · Juntos.corpos() amigos nesta dimensão · Juntos.vivos() os que estão de pé · Reg.tela.juntos · Reg.tela.recado */
 const Juntos = (() => {
-  const VERSAO = 3, MAX = 6, hyp = Math.hypot, agora = () => performance.now(), piso = Math.floor, abs = Math.abs;
+  const VERSAO = 3, hyp = Math.hypot, agora = () => performance.now(), piso = Math.floor, abs = Math.abs;
   let G = null, papel = '', estado = 'fora', codigo = '', aviso_ = '', pct = 0, espera = '', abreDepois = false, encena = false, morrendo = null;
   const ID_NAV = (() => { let s = null; try { s = localStorage.getItem('veu.id.v1'); if (!s) localStorage.setItem('veu.id.v1', s = Math.random().toString(36).slice(2, 12)); } catch (e) { s = Math.random().toString(36).slice(2, 12); } return s; })();
   const CORES = ['#7fc8ff', '#ffb26b', '#b6f27c', '#ff9ecb', '#d2a8ff', '#ffe27a', '#7ff0d6', '#ff8f8f'];
@@ -34,21 +35,18 @@ const Juntos = (() => {
     const a = v.armadura || {}; o.armadura = {}; for (const k of ['cabeca', 'corpo', 'botas', 'capa']) if (chaveOk(a[k])) o.armadura[k] = a[k]; return o;
   }
 
-  // ================= números curtos: base 90 =================
-  const ALF = (() => { let s = ''; for (let i = 33; s.length < 90; i++) if (i !== 34 && i !== 92) s += String.fromCharCode(i); return s; })(), INV = {}; for (let i = 0; i < 90; i++) INV[ALF[i]] = i;
-  const poe = (n, d) => { n = Math.max(0, Math.min(90 ** d - 1, Math.round(n) || 0)); let s = ''; for (let i = 0; i < d; i++) { s = ALF[n % 90] + s; n = piso(n / 90); } return s; };
-  const tira = (s, i, d) => { let n = 0; for (let k = 0; k < d; k++) n = n * 90 + (INV[s[i + k]] ?? 0); return n; };
+  const { poe, tira } = Ligacao;                                      // números curtos: base 90
   const MEIO = 2 ** 25;
 
   // ================= rede: presença da sala e, por cima, fila com confirmação =================
-  const Rede = (() => {
+  const RedeClaude = () => {
     let api = null, buscando = null, motivo = '', sala = null, ramal = null, espelho = false, tSo = 0, cod = '', eu = '', soltar = [], tmr = 0, ult = '', bate = 0, tBate = 0, geral = 0, vez = '', lado = false;   // lado: o jogo está aberto no painel ao lado de uma conversa · vez: muda a cada entrada, para a numeração da fila não se misturar com a de antes
     const nova = () => ({ n: 0, f: [] }); let Q = nova(), L = nova(), envio = 0;
     const gente = new Map(), curto = p => String(p).slice(0, 10), ao = {}, PART = new Map();
     // Pega a sala uma vez só. null = esta pessoa não pode se ligar (entrou só pelo link público, ou a página está fora do Claude)
     function liga() {
       if (api || motivo) return Promise.resolve(api); if (buscando) return buscando;
-      buscando = (async () => { try { const c = window.claude; api = c && c.use ? await c.use('room') : null; } catch (e) { api = null; } if (!api && typeof Ligacao !== 'undefined' && Ligacao.pode()) api = Ligacao.api(); if (!api) motivo = 'sem'; buscando = null;
+      buscando = (async () => { try { const c = window.claude; api = c && c.use ? await c.use('room') : null; } catch (e) { api = null; } if (!api) motivo = 'sem'; buscando = null;
         if (api) try { api.onPeers(() => { if (ao.lista) ao.lista(); }, () => { motivo = 'caiu'; api = null; if (sala) queda('A ligação com a sala caiu.'); }); if (api.onConnection) api.onConnection(() => { if (ao.lista) ao.lista(); }); if (api.canSendToClaudeSession) api.canSendToClaudeSession().then(r => { lado = r === 'available'; if (lado && ao.lista) ao.lista(); }).catch(() => {}); } catch (e) { /* segue sem a lista */ } return api; })(); return buscando;
     }
     const salas = () => { const o = []; if (!api) return o; for (const p of api.peers()) { const s = p.presence && p.presence.sala; if (p.sameTab || p.kind !== 'viewer' || !s || !/^[a-z]{4}$/.test(s.c)) continue;
@@ -60,7 +58,7 @@ const Juntos = (() => {
        (um convidado de fora, por exemplo) e dar a outra; por isso cada um lê os dois e repete no saguão o que publica enquanto houver alguém que só se vê lá. */
     async function entra(c) {
       const g = ++geral; if (!await liga()) return false; let r = null;
-      try { r = await api.join('veu-' + c); } catch (e) { if (api.direto || !e || !/^(not_permitted|upstream_error|limit_reached)$/.test(e.code)) throw e; }
+      try { r = await api.join('veu-' + c); } catch (e) { if (!e || !/^(not_permitted|upstream_error|limit_reached)$/.test(e.code)) throw e; }
       if (g !== geral) { if (r) r.leave().catch(() => {}); return false; }
       ramal = r; sala = r || api; cod = c; Q = nova(); L = nova(); gente.clear(); PART.clear(); ult = ''; eu = ''; envio = 0; espelho = false; tSo = -1e9; vez = Math.random().toString(36).slice(2, 5);
       soltar = [api.onPeers(le)]; if (r) soltar.push(r.onPeers(le, () => { if (ramal === r) { ramal = null; sala = api; ult = ''; } })); tmr = setInterval(passo, 55);
@@ -92,7 +90,6 @@ const Juntos = (() => {
       try { const pe = []; for (const q of o.L.join('').match(/[^=]+=*/g) || []) for (let a = 0; a < q.length; a += 10920) pe.push(Uint8Array.from(atob(q.slice(a, a + 10920)), c => c.charCodeAt(0)));
         let b = new Blob(pe); if (z) b = b.stream().pipeThrough(new DecompressionStream('deflate-raw')); const t = await new Response(b).text(); if (ao.grande) ao.grande(p, tipo, JSON.parse(t)); } catch (e) { console.error('carga da sala', e); if (ao.grande) ao.grande(p, tipo, null); }
     }
-    // Na ligação direta, a internet de alguém pode cair e voltar: espera mais por quem sumiu sem avisar do que por quem fechou a página
     // Lê o que cada um publicou. Só trabalha quando o objeto da pessoa mudou
     function le() {
       if (!sala) return; if (!eu) achaEu(); const t = agora(), vistos = new Set();
@@ -107,10 +104,10 @@ const Juntos = (() => {
         if (Array.isArray(o.g) && Array.isArray(o.g[1])) { const b = o.g[0] | 0; if (q.nl === null || b > q.nl) q.nl = b;
           for (let i = Math.max(0, q.nl - b); i < o.g[1].length; i++) { q.nl = b + i + 1; const m = o.g[1][i]; if (Array.isArray(m) && m[0] === eu) junta(q, m); } }
       }
-      for (const [c, q] of gente) if (!vistos.has(c) || t - q.visto > 100000) { if (!q.fora) q.fora = t; else if (t - q.fora > (!ramal || !ramal.saiu ? 9000 : ramal.saiu(c) ? 1200 : 25000) || t - q.visto > 100000) { gente.delete(c); if (ao.saiu) ao.saiu(q); } }
+      for (const [c, q] of gente) if (!vistos.has(c) || t - q.visto > 100000) { if (!q.fora) q.fora = t; else if (t - q.fora > 9000 || t - q.visto > 100000) { gente.delete(c); if (ao.saiu) ao.saiu(q); } }
     }
-    const LIM_ = 3850, lim = () => api && api.limite || LIM_;
-    function janela(F, max) { const l = []; let t = 0; for (const q of F.f) { if (l.length && t + q.t > max || l.length > (api && api.direto ? 220 : 60)) break; t += q.t; l.push(q.m); if (t > max) break; } return [[F.n, l], t]; }
+    const LIM = 3850;
+    function janela(F, max) { const l = []; let t = 0; for (const q of F.f) { if (l.length && t + q.t > max || l.length > 60) break; t += q.t; l.push(q.m); if (t > max) break; } return [[F.n, l], t]; }
     function passo() {
       if (!sala) return; le(); if (!sala || !eu) return; const t = agora();
       // confirmado por todos: sai da fila. Quem está mudo há mais de cinco segundos é esperado só enquanto isso não atrasa os outros
@@ -118,13 +115,14 @@ const Juntos = (() => {
       while (Q.f.length && (Q.n < todos && todos < Infinity || !gente.size || t - Q.f[0].em > 20000 || Q.n < min && peso > 2400)) { peso -= Q.f[0].t; Q.f.shift(); Q.n++; }
       while (L.f.length) { const q = gente.get(L.f[0].para); if (q && !q.fora && q.al <= L.n) break; L.f.shift(); L.n++; }
       const k = {}, l = {}; for (const q of gente.values()) { if (q.nq !== null) k[q.c + q.vez] = q.nq; if (q.nl !== null) l[q.c + q.vez] = q.nl; } if (t - tBate > 900) { tBate = t; bate = (bate + 1) % 1000; }
-      const LIM = lim(), X = LIM > LIM_ ? 6 : 1, o = { ...(ao.monta ? ao.monta(cod) : {}), k, l, t: bate }, base = tamB(JSON.stringify(o)); const [q, tq] = janela(Q, Math.max(300, Math.min((L.f.length ? 1400 : 2600) * X, LIM - base - 40))); o.q = q;
+      const o = { ...(ao.monta ? ao.monta(cod) : {}), k, l, t: bate }, base = tamB(JSON.stringify(o)); const [q, tq] = janela(Q, Math.max(300, Math.min(L.f.length ? 1400 : 2600, LIM - base - 40))); o.q = q;
       const sobra = LIM - base - tq - 40; o.g = sobra > 400 && L.f.length ? janela(L, sobra)[0] : [L.n, []]; if (o.g[1].length === 1 && L.f[0].t > sobra) o.g = [L.n, []];
       const dois = !!ramal && (t - tSo < 5000 || !gente.size && !(o.j && o.j.h)); if (dois !== espelho) { espelho = dois; if (dois) ult = ''; else if (ramal && api) api.presence(NADA).catch(() => {}); }
       const s = JSON.stringify(o); if (s === ult) return; ult = s; envio++; if (espelho && api) api.presence(o).catch(() => {}); sala.presence(o).catch(e => { if (e && /revoked|not_granted|capability/.test(e.code || '')) queda('A sala não está mais disponível.'); });
     }
-    return { liga, salas, fora, get lado() { return lado; }, get direto() { return !!(api && api.direto) || !api && !motivo && typeof Ligacao !== 'undefined' && Ligacao.pode(); }, get achou() { return api && api.achou || 0; }, get bloqueou() { return api && api.bloqueou || 0; }, get ligado() { try { return !api || !api.connected || api.connected(); } catch (e) { return true; } }, anuncia, get espelho() { return espelho; }, get ramal() { return !!ramal; }, entra, sai, manda, grande, gente, ao, passo, get motivo() { return motivo; }, get pronto() { return !!api; }, get eu() { return eu; }, get vez() { return vez; }, get dentro() { return !!sala; }, get fila() { return Q.f.length; }, get envios() { return envio; } };
-  })();
+    return { liga, salas, fora, get lado() { return lado; }, direto: false, achou: 0, bloqueou: 0, max: 6, num: c => ordemGente().indexOf(c) + 1, deNum: n => ordemGente()[n - 1] || '', paraSo(c, f) { f(); }, get ligado() { try { return !api || !api.connected || api.connected(); } catch (e) { return true; } }, anuncia, get espelho() { return espelho; }, get ramal() { return !!ramal; }, entra, sai, manda, grande, gente, ao, passo, get motivo() { return motivo; }, get pronto() { return !!api; }, get eu() { return eu; }, get vez() { return vez; }, get dentro() { return !!sala; }, get fila() { return Q.f.length; }, get envios() { return envio; } };
+  };
+  const Rede = Ligacao.pode() ? Ligacao.rede : RedeClaude(), MAX = Rede.max;
   const manda = (...m) => Rede.manda(m);
 
   // ================= pessoas =================
@@ -133,14 +131,16 @@ const Juntos = (() => {
   const DEF_AMIGO = () => DEF_AMIGO.d || (DEF_AMIGO.d = Object.assign(Object.create(Reg.bicho.humano), {
     nome: 'Amigo', time: 'aliado', peso: 0, xp: 0, saque: [], golpes: [], comp: null, longe: 170, ia: null, morre: null, interage: null, modelo: null,
     desenha(e, R, cam, G_) {
-      const a = e.pessoa; if (!a || a.escondido) return;
+      const a = e.pessoa; if (!a || a.escondido || e.cortado) return;
       if (a.veic) try { Veiculos.desenhaBoneco(a.veic, R, cam); } catch (x) { if (!a.avisouV) { a.avisouV = 1; console.warn('montaria do amigo', x); } }
       try { Personagem.desenha(R, e, cam, null, G_); } catch (x) { if (!a.ruim) { a.ruim = 1; console.warn('aparência do amigo', x); e.visual = Personagem.padrao ? Personagem.padrao() : undefined; e.maos = {}; } }
     } }));
   const vesteMeu = () => { const P = G.player, v = Personagem.visualJogador(P); return { visual: { ...v, armadura: { ...(v.armadura || {}) } }, nome: nomeMeu(), classe: P.classe || '' }; };
   let vesteSig = '', tVeste = 0;
   const mandaVeste = para => { const o = vesteMeu(); vesteSig = JSON.stringify(o); manda('V', para || 0, o); };
-  function pessoa(q) { let a = gente.get(q.c); if (!a) { let i = 0; for (const c of q.c) i = (i * 31 + c.charCodeAt(0)) >>> 0; gente.set(q.c, a = { c: q.c, rede: q, nome: 'Viajante', visual: null, p: null, t: 0, ent: null, bon: new Map(), info: new Map(), cor: CORES[i % CORES.length], fala: null }); } a.rede = q; return a; }
+  // as oito primeiras cores são escolhidas a dedo; dali em diante, tons bem separados na roda de cores
+  const matiz = n => { const h = n * 137.5 % 360, f = k => { const x = (k + h / 30) % 12; return Math.round(255 * (.8 - .2 * Math.max(-1, Math.min(x - 3, 9 - x, 1)))).toString(16).padStart(2, '0'); }; return '#' + f(0) + f(8) + f(4); };
+  function pessoa(q) { let a = gente.get(q.c); if (!a) { let i = 0; if (q.num) i = q.num - 1; else for (const c of q.c) i = (i * 31 + c.charCodeAt(0)) >>> 0; gente.set(q.c, a = { c: q.c, rede: q, nome: 'Viajante', visual: null, p: null, t: 0, ent: null, bon: new Map(), info: new Map(), cor: q.num && i >= CORES.length ? matiz(i) : CORES[i % CORES.length], fala: null, apres: q.antes ? 1 : 0 }); } a.rede = q; return a; }
   function tiraPessoa(a) { if (a.ent) { a.ent.fora = true; a.ent = null; } for (const b of a.bon.values()) if (!b.e.morto) b.e.fora = true; a.bon.clear(); a.veic = null; if (a.rot) { a.rot.remove(); a.rot = null; } }
   const presentes = () => [...gente.values()].filter(a => !a.foi);
   const corpos = () => { const L = []; if (!on()) return L; for (const a of gente.values()) if (a.ent && !a.ent.fora) L.push(a.ent); return L; };
@@ -161,9 +161,13 @@ const Juntos = (() => {
     o.p = meuEstado(); o.v = minhaMontaria(); const t = agora(); if (t - eT > 110) { eT = t; eTxt = minhasCriaturas(); cTxt = meusCompanheiros(); } o.e = eTxt || null; o.c = cTxt;
     o.w = papel === 'dono' ? [r3(G.time), G.dias, typeof Clima !== 'undefined' ? Clima.tipo : 0, Math.round(P.x / 8), Math.round(P.z / 8), G.dim] : null; o.b = minhaLuta(); o.s = Historia.grupo.escoltas(); return o;
   };
-  Rede.ao.chegou = q => { const a = pessoa(q); if (papel === '') return; if (estado === 'dentro') { mandaVeste(q.c); reanuncia(); } a.tCheg = agora(); };
+  Rede.ao.chegou = q => { const a = pessoa(q); if (papel === '') return; if (estado === 'dentro' && !Rede.direto) { mandaVeste(q.c); reanuncia(); } a.tCheg = agora(); };
   Rede.ao.saiu = q => { const a = gente.get(q.c); if (!a) return; Historia.grupo.saiu(a.c); tiraPessoa(a); gente.delete(q.c); if (a.apres && !a.foi) diz(null, `${a.nome} saiu`); if (a.dono && papel === 'visita') sai('Quem abriu a sala saiu. Você voltou para o seu mundo.'); anunciaSala(); };
-  Rede.ao.caiu = m => { if (papel) fim(m); };
+  Rede.ao.caiu = m => { if (papel) { if (estado === 'entrando') falha(m); else fim(m); } };
+  // Só na ligação direta: a minha internet oscilou, e o jogo está tentando voltar para a sala
+  Rede.ao.ligacao = ok => { if (estado === 'dentro') G.aviso(ok ? 'A ligação com a sala voltou' : 'A ligação com a sala caiu. Tentando voltar…', ok ? 'grupo' : 'aviso'); };
+  // A casa perdeu a ficha de uma criatura minha que alguém está vendo
+  Rede.ao.ficha = id => { const e = meus.get(idCheio(id)); if (e && !e.morto && !e.fora) manda('N', e.id, e.tipo0 || e.tipo, ficha(e)); };
   Rede.ao.versao = () => { if (estado === 'entrando') falha('Um de vocês está com uma versão antiga do jogo. Recarreguem a página e tentem de novo.'); };
   // O outro perdeu um pedaço da minha fila (página em segundo plano): peço que ele repita o que importa
   Rede.ao.buraco = q => { if (estado === 'dentro') manda('R', q.c); };
@@ -229,18 +233,18 @@ const Juntos = (() => {
   function minhasCriaturas() {
     const O = outrosAqui(); if (!O.length || !G.ready || G.state === 'titulo') return ''; const L = [];
     for (const e of G.ents.list) { if (!partilha(e)) continue; let d = 1e9; for (const p of O) d = Math.min(d, hyp(p.x - e.x, p.z - e.z)); if (d < (e.time === 'chefe' || e.w > 1.5 ? 150 : 92)) L.push([e.time === 'chefe' ? -1 : d, e]); }
-    L.sort((a, b) => a[0] - b[0]); if (L.length > 46) L.length = 46; let s = ''; const quem = ordemGente();
+    L.sort((a, b) => a[0] - b[0]); if (L.length > 46) L.length = 46; let s = '';
     for (const [, e] of L) {
       if (!contadas.has(e)) apresenta(e); const g = e.def.golpes || [], gi = e.gn ? g.findIndex(q => q.nome === e.gn) + 1 : 0, al = e.alvo && !e.alvo.morto ? e.alvo === G.player ? Rede.eu : e.alvo.pessoa ? e.alvo.pessoa.c : '' : ''; let ef = 0; for (const q of e.efeitos || []) { const i = EF.indexOf(q.k); if (i >= 0) ef |= 1 << i; }
       s += poe(e.id % 729000, 3) + poe(e.x * 16 + MEIO, 4) + poe((e.y - (e.lift || 0) + 64) * 16, 2) + poe(e.z * 16 + MEIO, 4) + poe((((e.yaw % 6.28319) + 6.28319) % 6.28319) / 6.28319 * 8099, 2) + poe((clamp(e.pitch || 0, -1.5, 1.5) + 1.5) / 3 * 89, 1) + poe(Math.max(0, EST.indexOf(e.est)), 1) + poe(gi, 1) + poe(clamp(e.gk || 0, 0, 1) * 89, 1)
-        + poe(Math.max(e.hp > 0 ? 1 : 0, clamp(e.hp / e.hpMax, 0, 1) * 8099), 2) + poe((e.voa || e.voando ? 1 : 0) | (e.swim ? 2 : 0) | (e.mente && e.mente.oculto ? 4 : 0) | ({ monstro: 0, neutro: 1, aliado: 2, chefe: 3, jogador: 2 }[e.time] ?? 0) << 3, 1) + poe(al ? quem.indexOf(al) + 1 : 0, 1) + poe(ef, 1) + poe(clamp(e.fundo || 0, 0, 1) * 89, 1);
+        + poe(Math.max(e.hp > 0 ? 1 : 0, clamp(e.hp / e.hpMax, 0, 1) * 8099), 2) + poe((e.voa || e.voando ? 1 : 0) | (e.swim ? 2 : 0) | (e.mente && e.mente.oculto ? 4 : 0) | ({ monstro: 0, neutro: 1, aliado: 2, chefe: 3, jogador: 2 }[e.time] ?? 0) << 3, 1) + poe(al ? Rede.num(al) : 0, 1) + poe(ef, 1) + poe(clamp(e.fundo || 0, 0, 1) * 89, 1);
     } return s;
   }
   const TAM = 25;
   function leCriaturas(a, s) {
-    const t = agora(), quem = ordemGente(); if (s.length % TAM || s.length > TAM * 60) return;
+    const t = agora(); if (s.length % TAM || s.length > TAM * 60) return;
     for (let i = 0; i < s.length; i += TAM) {
-      const id = tira(s, i, 3), n = { x: (tira(s, i + 3, 4) - MEIO) / 16, y: tira(s, i + 7, 2) / 16 - 64, z: (tira(s, i + 9, 4) - MEIO) / 16, yaw: tira(s, i + 13, 2) / 8099 * 6.28319, pitch: tira(s, i + 15, 1) / 89 * 3 - 1.5, est: EST[tira(s, i + 16, 1)] || 'parado', gi: tira(s, i + 17, 1), gk: tira(s, i + 18, 1) / 89, hp: tira(s, i + 19, 2) / 8099, f: tira(s, i + 21, 1), al: quem[tira(s, i + 22, 1) - 1] || '', ef: tira(s, i + 23, 1), fundo: tira(s, i + 24, 1) / 89, t, vx: 0, vy: 0, vz: 0 };
+      const id = tira(s, i, 3), n = { x: (tira(s, i + 3, 4) - MEIO) / 16, y: tira(s, i + 7, 2) / 16 - 64, z: (tira(s, i + 9, 4) - MEIO) / 16, yaw: tira(s, i + 13, 2) / 8099 * 6.28319, pitch: tira(s, i + 15, 1) / 89 * 3 - 1.5, est: EST[tira(s, i + 16, 1)] || 'parado', gi: tira(s, i + 17, 1), gk: tira(s, i + 18, 1) / 89, hp: tira(s, i + 19, 2) / 8099, f: tira(s, i + 21, 1), al: Rede.deNum(tira(s, i + 22, 1)), ef: tira(s, i + 23, 1), fundo: tira(s, i + 24, 1) / 89, t, vx: 0, vy: 0, vz: 0 };
       const b = a.bon.get(id); if (b) { const q = b.n, dt = Math.max(.04, Math.min(.6, (t - q.t) / 1000)); if (hyp(n.x - q.x, n.z - q.z) < 12) { n.vx = lerp(q.vx, (n.x - q.x) / dt, .6); n.vy = lerp(q.vy, (n.y - q.y) / dt, .6); n.vz = lerp(q.vz, (n.z - q.z) / dt, .6); } b.n = n; b.visto = t; }
       else if (a.info.has(id) && G.ready && G.state !== 'titulo' && a.p && a.p.dim === G.dim) nasceBoneco(a, id, a.info.get(id), n, t);
     }
@@ -248,14 +252,14 @@ const Juntos = (() => {
   function nasceBoneco(a, id, inf, n, t) {
     const d0 = Reg.bicho[inf.t]; if (!d0 || inf.morto) return; const o = {}; for (const k of LEVA) if (inf.o[k] !== undefined && simples(inf.o[k])) o[k] = inf.o[k]; if (o.nome) o.nome = texto(o.nome, 48); if (typeof o.nivel === 'number') o.nivel = num(o.nivel, 1, 200, 1); o.hpMax = num(o.hpMax ?? d0.hp, 1, 1e7, 10); o.escala = num(o.escala ?? d0.escala, .1, 8, 1);
     if (o.comp && Personagem.prontos[o.comp]) o.visual = Personagem.prontos[o.comp]; else if (inf.o.visual) o.visual = limpaVisual(inf.o.visual); if (inf.t === 'companheiro' && !o.visual) return;
-    const e = G.ents.cria(inf.t, n.x, n.y, n.z, { ...o, yaw: n.yaw, remoto: a.c, rid: id, semIA: 1 }); if (!e) return; Object.assign(e, o); e.hpMax = o.hpMax; e.hp = Math.max(1, n.hp * e.hpMax); const D = e.def = Object.create(e.def); D.ia = null; D.morre = null; D.interage = null; if (e.comp) { D.companheiro = 0; e.anim = {}; e.maos = {}; }
+    const e = G.ents.cria(inf.t, n.x, n.y, n.z, { ...o, yaw: n.yaw, remoto: a.c, rid: id, semIA: 1 }); if (!e) return; Object.assign(e, o); e.hpMax = o.hpMax; e.hp = Math.max(1, n.hp * e.hpMax); const D = e.def = Object.create(e.def); D.ia = null; D.morre = null; D.interage = null; if (e.comp) { D.companheiro = 0; e.anim = {}; e.maos = {}; const des = D.desenha; if (des) D.desenha = (q, ...m) => { if (!q.cortado) des.call(D, q, ...m); }; }
     if (e.ninho) { const m = G.world.marcasPerto(n.x, n.z, 70, 'ninho').find(q => String(q.id) === String(e.ninho)); if (m) { e.marcaN = m; e.ninho = m.id; } else e.ninho = undefined; } else e.solto = d0.nasce && !e.invocado && !e.comp ? 1 : 0;
     if (e.elite && e.corDom && IA.brilhaElite) IA.brilhaElite(e); e.menteR = { d2: 0, g: null }; e._al0 = e.alfa ?? 1; e.alfa = 0; const b = { e, n, visto: t, nasc: t, max: e.hpMax }; a.bon.set(id, b); if (inf.o.luta && typeof inf.o.luta === 'object') b.luta = inf.o.luta;
   }
   const TIME = ['monstro', 'neutro', 'aliado', 'chefe'];
   function andaBonecos(a, dt) {
     const t = agora(); for (const [id, b] of a.bon) {
-      const e = b.e, n = b.n; if (e.morto || e.fora || !G.ents.list.includes(e)) { if (!e.morto || e.fora) a.bon.delete(id); continue; } if (t - b.visto > (a.ausente ? 700 : 1500) || !a.p || a.p.dim !== G.dim) { b.some = (b.some ?? 1) - dt * 2.5; e.alfa = Math.min(e.alfa ?? 1, Math.max(0, b.some)); if (b.some <= 0) { e.fora = true; a.bon.delete(id); } continue; }
+      const e = b.e, n = b.n; if (e.morto || e.fora || !G.ents.list.includes(e)) { if (!e.morto || e.fora) a.bon.delete(id); continue; } if (t - b.visto > (a.ausente ? 700 : Rede.direto ? 3200 : 1500) || !a.p || a.p.dim !== G.dim) { b.some = (b.some ?? 1) - dt * 2.5; e.alfa = Math.min(e.alfa ?? 1, Math.max(0, b.some)); if (b.some <= 0) { e.fora = true; a.bon.delete(id); } continue; }
       b.some = undefined; if (t - b.nasc < 700) e.alfa = Math.min(e._al0, (t - b.nasc) / 600); else if (e.time !== 'chefe' && e.alfa < e._al0) e.alfa = Math.min(e._al0, e.alfa + dt * 3); const at = Math.min(.3, (t - n.t) / 1000), X = n.x + n.vx * at, Y = n.y + (abs(n.vy) > 1 || n.f & 1 ? n.vy * at : 0), Z = n.z + n.vz * at;
       if (hyp(X - e.x, Z - e.z) > 9 || abs(Y - e.y) > 12) { e.x = X; e.y = Y; e.z = Z; } else { chega(e, 'x', X, dt, 11); chega(e, 'y', Y, dt, 13); chega(e, 'z', Z, dt, 11); }
       e.vx = n.vx; e.vz = n.vz; e.vy = n.vy; e.yaw += angDif(n.yaw, e.yaw) * (1 - Math.exp(-dt * 12)); chega(e, 'pitch', n.pitch, dt, 10); e.est = n.est; const g = n.gi && (e.def.golpes || [])[n.gi - 1]; e.gn = g ? g.nome : undefined; e.gk = g ? Math.min(1, n.gk + at / Math.max(.2, g.prep + g.dur + g.rec)) : n.gk;
@@ -373,7 +377,7 @@ const Juntos = (() => {
     A(a, m) { if (!a.p || a.p.dim !== G.dim) return; const x = num(m[1], -2e6, 2e6), y = num(m[2], -64, 500), z = num(m[3], -2e6, 2e6), r = num(m[4], .2, 20, 2), el = chaveOk(m[5]) || undefined, s = num(m[6], 0, 8), t = num(m[7], 0, 2), f = () => IA.impactoChao(x, y, z, r, el, t); if (s > 0) { IA.avisoChao(x, y, z, r, s, el); IA.depois(s, f); } else f(); },
     L(a, m) { const l = Reg.kitChefe.luta, b = a.bon.get(m[1] % 729000); if (!l || !l.assiste || !b || l.e !== b.e) return; const q = m.slice(2).map(v => v === null ? undefined : v); for (let i = 1; i < q.length; i++) if (typeof q[i] === 'object' && q[i] && !Array.isArray(q[i])) q[i] = limpaD(q[i]); if (/^[tb]$/.test(q[0])) { const mal = q[0] === 't' ? q[1].malha : q[1]; if (mal && !Reg.modelo[mal]) return; } Reg.kitChefe.mostra(q); },
     P(a, m) { const l = Reg.kitChefe.luta; if (m[1] === Rede.eu && l && !l.assiste && l.e.id % 729000 === m[2]) Reg.kitChefe.abala(); },
-    B(a, m) { leBlocos(m); }, R(a, m) { if (m[1] === Rede.eu && agora() - (a.tRep || 0) > 4000) { a.tRep = agora(); repete(); } }, C(a, m) { chegaFala(a, m[1]); }, I(a, m) { chegaItem(a, m); },
+    B(a, m) { leBlocos(m); }, R(a, m) { if (m[1] !== Rede.eu || !(agora() - (a.tRep || -9e9) > 4000)) return; a.tRep = agora(); if (Rede.direto) { Historia.grupo.publica(); Rede.paraSo(a.c, () => Historia.grupo.repete()); } else repete(); }, C(a, m) { chegaFala(a, m[1]); }, I(a, m) { chegaItem(a, m); },
     Q(a, m) { if (m[1] !== Rede.eu) return; const k = Rede.eu + ':' + m[2], e = largados.get(k); if (!e || e.fora) return; manda('J', Rede.eu, m[2], a.c); entregaItem(k, a.c); }, J(a, m) { if (a.c === m[1]) entregaItem(m[1] + ':' + m[2], m[3]); },
     O(a, m) { if (papel !== 'dono') return; const t = num(m[1], 0, 1); if (G.dim === 0 || true) { const era = G.time; G.time = t; if (era > t) { G.dias++; Bus.emit('dia', G.dias); } diz(null, `${a.nome} dormiu. O tempo passou para todos.`, true); G.aviso(`${a.nome} dormiu e o tempo passou`, 'noite'); } },
     E(a, m) { if (m[1] === Rede.eu && papel === 'dono') mandaMundo(a); }, U(a, m) { if (a.dono && m[1] === Rede.eu && estado === 'entrando') falha(m[2] === 'cheia' ? 'Essa sala já está cheia.' : 'Não deu para entrar agora. Tente de novo em um instante.'); },
@@ -390,11 +394,12 @@ const Juntos = (() => {
   const anunciaSala = () => { if (papel === 'dono' && estado === 'dentro') Rede.anuncia({ c: codigo, n: nomeMeu(), q: presentes().length + 1, m: G.modo, nv: G.player.nivel || 1, v: VERSAO }); };
   async function abre() {
     if (papel || estado !== 'fora') return; if (G.state === 'titulo') { abreDepois = true; G.fechaTela(); Reg.titulo.continua(); return; } estado = 'abrindo'; aviso_ = ''; pinta();
-    try { const c = sorteiaCod(); papel = 'dono'; if (!await Rede.entra(c)) { if (papel === 'dono') falha(porque()); return; } codigo = c; estado = 'dentro'; comecou(); anunciaSala(); diz(null, `Sala aberta. Código: ${c.toUpperCase()}`); pinta(); } catch (e) { console.warn('abrir sala', e); falha(erroDe(e)); }
+    try { let c = sorteiaCod(); papel = 'dono'; for (let i = 0; ; i++) try { if (!await Rede.entra(c, true)) { if (papel === 'dono') falha(porque()); return; } break; } catch (e) { if (i > 3 || !e || e.code !== 'ocupado') throw e; c = sorteiaCod(); } codigo = c; estado = 'dentro'; comecou(); anunciaSala(); diz(null, `Sala aberta. Código: ${c.toUpperCase()}`); pinta(); } catch (e) { console.warn('abrir sala', e); falha(erroDe(e)); }
   }
   const ligaCampanha = p => Historia.grupo.liga(p, (...m) => manda('c', ...m), (...m) => manda('d', ...m));
   function comecou() { G.world.aoPor = bloco; vesteSig = ''; mandaVeste(); eTxt = ''; if (papel === 'dono') ligaCampanha('dono'); else Historia.grupo.conhece(); }
-  const erroDe = e => e && e.code === 'limit_reached' ? 'Essa sala já está cheia.' : Rede.direto && e && e.code === 'upstream_error' ? 'Não consegui falar com o serviço que encontra as salas. Veja a sua internet e tente de novo em um instante.' : 'A sala não respondeu. Tente de novo em um instante.';
+  const erroDe = e => e && e.code === 'limit_reached' ? 'Essa sala já está cheia.' : e && e.code === 'versao' ? 'Um de vocês está com uma versão antiga do jogo. Fechem e abram o jogo de novo, e tentem outra vez.' : e && e.code === 'sem_sala' ? 'Nenhuma sala aberta com esse código agora. Confira as letras com quem abriu.'
+    : e && e.code === 'bloqueado' ? 'Achei a sala, mas as duas redes não deixaram um aparelho se ligar no outro. Tente com um dos dois em outra internet, como a do celular.' : Rede.direto && e && e.code === 'upstream_error' ? 'Não consegui falar com o serviço que encontra as salas. Veja a sua internet e tente de novo em um instante.' : 'A sala não respondeu. Tente de novo em um instante.';
   const porque = () => Rede.motivo === 'sem' ? SEM_SALA : 'Não deu para ligar a sala agora.';
   const SOZINHO = () => !Rede.ligado ? 'Esta página ainda não se ligou às outras. Espere alguns segundos ou recarregue.' : Rede.lado ? 'Ninguém mais aparece com este jogo aberto. Você abriu o jogo ao lado de uma conversa. Tente abrir o endereço dele numa aba só para o jogo, igual ao seu amigo.' : 'Ninguém mais aparece com este jogo aberto. Os dois precisam abrir o mesmo endereço, cada um numa aba só para o jogo, sem ser ao lado de uma conversa nem numa cópia.';
   const quantos = () => { if (Rede.direto) return ''; const n = Rede.fora(); return n === null ? '' : n ? `${n === 1 ? 'Uma pessoa está' : n + ' pessoas estão'} com o jogo aberto agora.` : SOZINHO(); };
@@ -420,13 +425,13 @@ const Juntos = (() => {
   async function entra(c) {
     chamado = ''; c = String(c || '').toLowerCase().replace(/[^a-z]/g, ''); if (papel || estado !== 'fora') return; if (c.length !== 4) { aviso_ = 'O código tem quatro letras.'; pinta(); return; }
     if (G.state !== 'titulo') G.salva(); if (!G.temSalvo()) { espera = c; G.abre('criador', { de: 'nova' }); return; } espera = ''; aviso_ = ''; papel = 'visita'; estado = 'entrando'; pct = 0; pend = []; pinta();
-    try { if (!await Rede.entra(c)) { if (papel) falha(porque()); return; } codigo = c; let d = null; for (let i = 0; !d && (i < 90 || Rede.direto && Rede.achou && i < 260); i++) { d = [...gente.values()].find(a => a.dono); if (!d) await new Promise(f => setTimeout(f, 100)); if (estado !== 'entrando') return; }
-      if (!d) return falha(Rede.direto && Rede.achou ? 'Achei a sala, mas as duas redes não deixaram um aparelho se ligar no outro. Tente com um dos dois em outra internet, como a do celular.' : 'Nenhuma sala aberta com esse código agora.' + (Rede.direto ? ' Confira as letras com quem abriu.' : Rede.fora() ? '' : ' ' + SOZINHO())); if (presentes().length >= MAX) return falha('Essa sala já está cheia.'); manda('E', d.c); const t0 = agora(); let p0 = 0, tp = t0;
+    try { if (!await Rede.entra(c)) { if (papel) falha(porque()); return; } codigo = c; let d = null; for (let i = 0; !d && i < 90; i++) { d = [...gente.values()].find(a => a.dono); if (!d) await new Promise(f => setTimeout(f, 100)); if (estado !== 'entrando') return; }
+      if (!d) return falha('Nenhuma sala aberta com esse código agora.' + (Rede.direto || Rede.fora() ? '' : ' ' + SOZINHO())); if (presentes().length >= MAX) return falha('Essa sala já está cheia.'); manda('E', d.c); const t0 = agora(); let p0 = 0, tp = t0;
       while (estado === 'entrando' && pct < 1) { await new Promise(f => setTimeout(f, 250)); if (pct !== p0) { p0 = pct; tp = agora(); } if (agora() - tp > 20000) return falha('O mundo não chegou inteiro. Tente de novo.'); }
     } catch (e) { console.warn('entrar na sala', e); falha(erroDe(e)); }
   }
   Rede.ao.carga = (a, tipo, k) => { if (tipo === 'mundo' && estado === 'entrando') { pct = Math.min(.99, k); pinta(); } };
-  Rede.ao.grande = (q, tipo, o) => { const a = gente.get(q.c); if (tipo !== 'mundo' || estado !== 'entrando' || !a || !a.dono) return; if (!o || !Number.isFinite(o.seed) || o.v !== VERSAO) return falha('O mundo não chegou inteiro. Tente de novo.'); pct = 1; pinta(); chegaMundo(a, o); };
+  Rede.ao.grande = (q, tipo, o) => { const a = gente.get(q.c); if (tipo !== 'mundo' || estado !== 'entrando' || !a || !a.dono) return; if (!o || !Number.isFinite(o.seed) || o.v !== VERSAO && !Rede.direto) return falha('O mundo não chegou inteiro. Tente de novo.'); pct = 1; pinta(); chegaMundo(a, o); };
   // A campanha é a do dono do mundo. O que é só meu nela (quem já conheci, o que já li lá) fica guardado por mundo visitado; livros lidos valem em qualquer lugar
   const livros = (L, daqui) => { const o = {}; for (const k in L || {}) if (k.startsWith('m:') === daqui) o[k] = L[k]; return o; }, vitorias = o => { const r = {}; for (const k in o || {}) if (Reg.chefe[k] && o[k]) r[k] = typeof o[k] === 'object' ? { n: num(o[k].n, 0, 999) | 0, eco: !!o[k].eco } : 1; return r; };
   function chegaMundo(a, o) {
@@ -478,10 +483,13 @@ const Juntos = (() => {
   function abreCampo() { G.keys = {}; G.md = G.rd = false; G.tinha = false; campo.value = ''; campo.hidden = false; raiz.classList.add('escreve'); setTimeout(() => campo.focus({ preventScroll: true }), 0); } function fechaCampo(so) { campo.hidden = true; raiz.classList.remove('escreve'); if (!so) campo.blur(); if (document.pointerLockElement) G.tinha = true; else if (G.state === 'jogo') G.tranca(); }
   function diz(a, s, sis, quem, cor) { if (!log) return; const l = el('p'); if (quem) { const b = el('b', '', quem); b.style.color = cor; l.append(b, ' ', el('span', '', s)); } else { l.className = 'sis'; l.textContent = s; } l._t = G.t; log.append(l); while (log.children.length > 30) log.firstChild.remove(); }
   function rotulo(a) { const r = el('div', 'jn-nome'), b = el('b'), i = el('i'), u = el('u'), f = el('p'); i.append(u); r.append(f, b, i); r.style.setProperty('--cor', a.cor); r._b = b; r._u = u; r._f = f; nomes.append(r); return r; }
+  const NOMES = 18;
   function andaNomes() {
     const pj = Reg.kitHud && Reg.kitHud.projeta, W = innerWidth, H = innerHeight, mostra = on() && G.state !== 'titulo' && G.state !== 'cena' && !document.body.classList.contains('semhud'); raiz.classList.toggle('on', mostra); if (!mostra || !pj) return; log.classList.toggle('aberto', !campo.hidden || G.tela === 'recado');
     for (const l of log.children) l.classList.toggle('velho', G.t - l._t > 11 || G.t < l._t - 1);
-    for (const a of gente.values()) {
+    // com muita gente junta, só os nomes de quem está mais perto (e de quem está falando)
+    const N = [...gente.values()]; if (N.length > NOMES) { const P = G.player, d = a => a.fala && a.fala.t > G.t ? -1 : a.ent ? hyp(a.ent.x - P.x, a.ent.z - P.z) : 1e9; for (const a of N) a._d = d(a); N.sort((a, b) => a._d - b._d); for (const a of N.splice(NOMES)) if (a.rot) a.rot.hidden = true; }
+    for (const a of N) {
       const e = a.foi ? null : a.ent; let v = false; if (e && !a.escondido) { pj(G, e.x, e.y + (a.veic ? 2.5 : 2.25), e.z, pv); v = pv.frente && pv.d < 90 && pv.x > -100 && pv.x < W + 100 && pv.y > -60 && pv.y < H + 60; }
       if (!v) { if (a.rot) a.rot.hidden = true; continue; } const r = a.rot || (a.rot = rotulo(a)); r.hidden = false; const p = a.p, sub = a.ausente ? ' (ausente)' : a.caido ? ' (caído)' : p.f & 16 ? ' (no menu)' : '', n = a.nome + sub; if (r._b.textContent !== n) r._b.textContent = n;
       const k = Math.round(clamp(p.hp / p.hpMax, 0, 1) * 100); if (r._k !== k) { r._k = k; r._u.style.width = k + '%'; r.classList.toggle('baixa', k < 30); } const fl = a.fala && a.fala.t > G.t ? a.fala.s : ''; if (r._f.textContent !== fl) r._f.textContent = fl; r.classList.toggle('fala', !!fl);
@@ -502,7 +510,7 @@ const Juntos = (() => {
       if (papel === 'dono') { const d = el('div', 'jn-cod'); d.append(el('small', '', 'Código da sala'), el('strong', '', codigo.toUpperCase().split('').join(' '))); c.append(d); if (Rede.direto) { const b = botao('Copiar convite', 'pri', copiaConvite); b.dataset.k = 'convite'; d.append(b); } else P('Dentro do Claude, amigos convidados de fora não conseguem entrar. Para jogar com eles, use o site do jogo.', 'jn-sub'); }
       else P(`Você está no mundo de ${([...gente.values()].find(a => a.dono) || { nome: 'alguém' }).nome}. O que for construído fica nesse mundo. O que você ganhar volta com você.`, 'jn-sub'); P(papel === 'dono' ? 'A campanha é uma só: missões, avanços e prêmios valem para todos, e ficam salvos no seu mundo.' : 'As missões são as da campanha do grupo. As do seu mundo ficam paradas, do jeito que você deixou.', 'jn-sub');
       const L = el('ul', 'jn-gente'); const li = (nome, cor, d, a) => { const i = el('li'), b = el('b', '', nome), s = el('small', '', d); b.style.color = cor; const q = el('span'); q.append(b, s); i.append(q); if (a) { const g = botao('Ir até lá', 'peq', () => vaiAte(a)); g.dataset.k = 'ir' + a.c; g.disabled = !!G.chefe || !a.p || G.state === 'titulo'; i.append(g); } L.append(i); };
-      li(nomeMeu() + ' (você)', '#fff6d8', `Nível ${G.player.nivel || 1}${papel === 'dono' ? ' · dono do mundo' : ''}`); for (const a of presentes()) { const p = a.p, d = p && p.dim !== G.dim ? DIMS[p.dim] && DIMS[p.dim].nome || 'outro lugar' : p ? (n => `a ${n} ${n === 1 ? 'passo' : 'passos'}`)(Math.round(hyp(p.x - G.player.x, p.z - G.player.z))) : 'chegando'; li(a.nome, a.cor, `Nível ${p ? p.nivel : '?'} · ${a.ausente ? 'ausente' : d}${a.dono ? ' · dono do mundo' : ''}`, a); } c.append(L);
+      li(nomeMeu() + ' (você)', '#fff6d8', `Nível ${G.player.nivel || 1}${papel === 'dono' ? ' · dono do mundo' : ''}`); const longe = a => a.dono ? -1 : !a.p ? 1e9 : a.p.dim !== G.dim ? 1e8 : hyp(a.p.x - G.player.x, a.p.z - G.player.z); if (presentes().length > 5) P(`${presentes().length + 1} de ${MAX} pessoas na sala`, 'jn-sub'); for (const a of presentes().sort((x, y) => longe(x) - longe(y))) { const p = a.p, d = p && p.dim !== G.dim ? DIMS[p.dim] && DIMS[p.dim].nome || 'outro lugar' : p ? (n => `a ${n} ${n === 1 ? 'passo' : 'passos'}`)(Math.round(hyp(p.x - G.player.x, p.z - G.player.z))) : 'chegando'; li(a.nome, a.cor, `Nível ${p ? p.nivel : '?'} · ${a.ausente ? 'ausente' : d}${a.dono ? ' · dono do mundo' : ''}`, a); } c.append(L);
       if (!presentes().length) { P('Ninguém entrou ainda. ' + (Rede.fora() || !Rede.ligado || Rede.lado ? quantos() : ''), 'jn-sub'); if (papel === 'dono') passos('Como chamar um amigo', Rede.direto ? CONVITE : NOSITE); } const b = botao(papel === 'dono' ? 'Fechar a sala' : 'Voltar para o meu mundo', papel === 'dono' ? 'fantasma' : 'pri', () => sai()); b.dataset.k = 'sai'; c.append(b);
     } else if (Rede.motivo === 'sem') { P(SEM_SALA, 'jn-sub'); if (window.claude) passos('Para jogar com amigos', NOSITE); }
     else {
@@ -531,12 +539,18 @@ const Juntos = (() => {
   };
 
   // ================= sistema =================
+  // Multidão: desenha quem está mais perto, até o que o nível gráfico aguenta. Os outros continuam no mapa e na lista
+  let tCorte = 0; const CABEM = { min: 12, baixa: 20, media: 34 };
+  function corta() {
+    if (G.t < tCorte && tCorte - G.t < 1) return; tCorte = G.t + .3; const L = [], P = G.player, max = (typeof Graf !== 'undefined' && CABEM[Graf.v('vida')]) || MAX; for (const a of gente.values()) { if (a.ent && !a.ent.fora) L.push(a.ent); for (const b of a.bon.values()) if (b.e.comp) L.push(b.e); }
+    if (L.length > max) { const d = e => hyp(e.x - P.x, e.z - P.z) * (e.comp ? 1.5 : 1); L.sort((a, b) => d(a) - d(b)); } L.forEach((e, i) => { e.cortado = i >= max; });
+  }
   let tDev = 0;
   Reg.sistema.push({ nome: 'juntos', ordem: 44, inicia(g) { G = g; monta(); addEventListener('pagehide', () => { if (papel === 'dono') { manda('Z'); Rede.passo(); } });
       const chega = () => { const c = doEndereco(); if (!c || !Rede.direto) return; history.replaceState(null, '', location.href.split('#')[0]); if (papel) return; chamado = c; const abreTela = () => { if (g.state === 'titulo' && g.tela === 'titulo') { g.fechaTela(); g.abre('juntos'); } else if (g.state === 'titulo') setTimeout(abreTela, 300); else aviso_ = ''; }; abreTela(); }; chega(); addEventListener('hashchange', chega); if (PC) PC.aoConvite(c => { location.hash = '#sala=' + c; }); },
     // Enter abre a escrita. O resto do teclado segue como sempre
     tecla(g, k, e) { if (k === 'Enter' && on() && g.state === 'jogo' && !g.tela) { if (e) e.preventDefault(); if (g.touch || Controle.on) g.abre('recado'); else abreCampo(); return true; } return false; },
-    atualiza(g, dt) { if (!on()) return; for (const a of gente.values()) if (!a.foi) { andaPessoa(a, dt); andaBonecos(a, dt); } Historia.grupo.passo(dt); soltaObra(); cota = Math.max(0, cota - dt * 26); },
+    atualiza(g, dt) { if (!on()) return; for (const a of gente.values()) if (!a.foi) { andaPessoa(a, dt); andaBonecos(a, dt); } corta(); Historia.grupo.passo(dt); soltaObra(); cota = Math.max(0, cota - dt * 26); },
     hud() { if (raiz) andaNomes(); },
     devagar(g) {
       if (abreDepois && g.state === 'jogo' && g.ready) { abreDepois = false; g.abre('juntos'); abre(); } if (!on()) return; if (G.world.aoPor !== bloco) G.world.aoPor = bloco; const s = JSON.stringify(vesteMeu()); if (s !== vesteSig) mandaVeste(); if (meuNivel !== g.player.nivel) { meuNivel = g.player.nivel; anunciaSala(); }

@@ -136,8 +136,8 @@
   let QTD = {};                                                                  // quantos de cada tipo andam soltos por perto
   function conta() { QTD = {}; for (const e of G.ents.list) if (e.solto && !e.morto && !e.fora && !e.ninho) QTD[e.tipo] = (QTD[e.tipo] || 0) + 1; }
   const TETO = () => {
-    const k = { min: .35, baixa: .6, media: .85 }[Graf.v('vida')] || 1, n = noite(), P = G.player, b = berco(P.x, P.z);
-    return { hostil: Math.round((b ? 5 + n * 4 : 10 + n * 7) * k * (n > .4 ? perigo : 1)), bicho: Math.round(17 * k), miudo: Math.round(14 * k) };
+    const k = { min: .35, baixa: .6, media: .85 }[Graf.v('vida')] || 1, n = noite(), P = G.player, b = berco(P.x, P.z), am = Juntos.on ? Juntos.corpos().filter(e => hyp(e.x - P.x, e.z - P.z) < 80).length : 0;   // com amigos por perto há mais monstros, até o dobro e meio
+    return { hostil: Math.round((b ? 5 + n * 4 : 10 + n * 7) * k * (n > .4 ? perigo : 1) * Math.min(2.5, 1 + am * .15)), bicho: Math.round(17 * k), miudo: Math.round(14 * k) };
   };
   // Rebanhos maiores que o da ficha, para se ver de longe: [mínimo, máximo, quantos ao todo]
   const REBANHO = { nuvelha: [4, 7, 12], cervo_lume: [2, 4, 6], lebre_lume: [2, 4, 7] };
