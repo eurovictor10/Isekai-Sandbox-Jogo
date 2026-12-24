@@ -1,0 +1,51 @@
+/* Isekai Sandbox — controle: botões desenhados nas dicas, foco bem visível, teclado na tela, ajustes. Ver js/controle.js */
+.modo-controle,.modo-controle *{cursor:none!important}
+.ctl-g{display:inline-block;height:1.75em;vertical-align:middle;overflow:visible;flex:none}.ctl-g text,.ctl-des text{font-family:"M PLUS Rounded 1c",system-ui,sans-serif;font-weight:800;text-anchor:middle}
+kbd.ctl{min-width:0;padding:0;background:none!important;box-shadow:none!important;border:0;display:inline-flex;align-items:center;gap:.15em;width:auto;opacity:1!important}
+.ctl-k,.ctl-so{font-style:normal;display:inline-flex;align-items:center;gap:.2em;vertical-align:middle}.ctl-so{display:none}.modo-controle .ctl-so{display:inline-flex}.botao .ctl-so{margin:-4px -6px -4px 4px;font-size:.86em}
+.ctl-mais{font-style:normal;font-weight:800;opacity:.8;padding:0 .05em}.ctl-lr{margin-left:auto;padding-left:10px;font-size:13px;align-self:center}
+#hud .ctl-g text{text-shadow:none}.tl-dicas .ctl-k{font-size:calc(13px*var(--z))}
+.modo-controle .cn-pula kbd.ctl{width:36px;justify-content:center}.cn-pula kbd .ctl-g{position:static;transform:none!important;width:1.75em;height:1.75em}.modo-controle #tc .acoes .tt-ic{display:none}.modo-controle .fl-op .tecla,.modo-controle .tl-x,.modo-controle .mo-ff{display:none}
+.modo-controle .fl-bt{pointer-events:none}.modo-controle .fl-bt .tl-i{display:none}.hb-casas>div{position:relative}.hb-casas>div>.ctl-k{position:absolute;left:-7px;top:-9px;font-size:13px;z-index:3;pointer-events:none}.hb-t .ctl-k{font-size:15px}.modo-controle #pactos .casas .botao{display:grid;place-items:center}
+.como dt .ctl-g{font-size:16px}.tl-aj dt .ctl-g{font-size:calc(14px*var(--z))}.modo-controle .como dl>div{grid-template-columns:128px 1fr}.modo-controle .como dt{align-items:center}
+
+/* o que está escolhido: a moldura e o cursor são desenhados por js/controle.js em cima de tudo (vários botões são recortados e cortariam um contorno próprio) */
+.modo-controle #telas :is(button,input,[tabindex="0"]):focus{outline:0!important}
+.modo-controle #telas :is(button,.tl-slot,.slot):focus{z-index:3}
+.modo-controle canvas:focus{outline:0!important}
+#ctl-molde,#ctl-seta{position:fixed;left:0;top:0;pointer-events:none;opacity:0;visibility:hidden}
+#ctl-molde{z-index:9000;border-radius:7px;border:3px solid #ffe27a;box-shadow:0 0 0 2px #14102c,0 0 0 4px rgba(255,247,214,.95),0 0 20px 7px rgba(255,196,48,.6),inset 0 0 0 2px #14102c;transition:opacity .08s}
+#ctl-molde.on{opacity:1;visibility:visible}
+#ctl-molde i{position:absolute;inset:-7px;border-radius:11px;box-shadow:0 0 0 3px rgba(255,214,92,.85);animation:ctl-pulsa 1.15s ease-out infinite}
+#ctl-molde::before{content:"";position:absolute;left:-29px;top:50%;width:0;height:0;margin-top:-11px;border:11px solid transparent;border-left:17px solid #ffe27a;border-right:0;filter:none;opacity:0;animation:ctl-aponta .8s ease-in-out infinite alternate}
+#ctl-molde.seta::before{opacity:1}
+#ctl-seta{z-index:9001;width:36px;height:40px;margin:-3px 0 0 -4px}#ctl-seta.on{opacity:1;visibility:visible}
+#ctl-seta svg{display:block;width:36px;height:40px;overflow:visible;transform-origin:4px 3px;transition:transform .09s}#ctl-seta path{fill:#fff;stroke:#14102c;stroke-width:3.2;stroke-linejoin:round;paint-order:stroke}
+#ctl-seta .sobre path{fill:#ffd35c}#ctl-seta .aperta{transform:scale(.82)}
+@keyframes ctl-pulsa{0%{opacity:.95;transform:scale(1)}100%{opacity:0;transform:scale(1.045,1.16)}}
+@keyframes ctl-aponta{0%{transform:translateX(0)}100%{transform:translateX(5px)}}
+@media (prefers-reduced-motion:reduce){#ctl-molde i,#ctl-molde::before{animation:none}#ctl-molde i{opacity:0}}
+
+/* mira do mapa */
+.mp-mira{display:none;position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;z-index:2}.modo-controle:not(.ctl-cur) .mp-mira{display:block}
+.mp-mira::before,.mp-mira::after{content:"";box-sizing:border-box;position:absolute;transition:transform .12s}.mp-mira::before{left:-17px;top:-17px;width:34px;height:34px;border:3px solid #d8483c;border-radius:50%;box-shadow:0 0 0 2px rgba(255,250,240,.9),inset 0 0 0 2px rgba(255,250,240,.9)}
+.mp-mira::after{left:-3px;top:-3px;width:6px;height:6px;border-radius:50%;background:#d8483c;box-shadow:0 0 0 2px #fffaf0}.mp-mira.tem::before{transform:scale(1.35);border-color:#e08a1c}
+
+/* janelas: teclado, cor livre, configurar */
+#telas>.ctl-modal{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:rgba(6,8,30,.62);padding:12px;font-family:"M PLUS Rounded 1c",system-ui,sans-serif;color:#f5f7ff}
+.ctl-modal .painel{padding:20px 24px;max-width:100%;max-height:100%;overflow:auto}.ctl-modal h3{margin:0 0 12px;font:400 24px/1.1 "Reggae One",serif}
+.ctl-txt{min-height:46px;margin:0 0 12px;padding:9px 16px;font-size:22px;line-height:28px;background:rgba(8,11,34,.78);box-shadow:inset 0 -3px 0 var(--ciano);white-space:pre-wrap;overflow-wrap:anywhere}.ctl-txt.vazio{color:#8f9bcb}
+.ctl-tecs{display:grid;gap:6px}.ctl-tecs>div{display:flex;gap:6px;justify-content:center}.ctl-tecs button{width:clamp(26px,7.2vw,50px);height:clamp(34px,7.4vh,46px);font-size:19px;font-weight:700;background:rgba(48,60,140,.75)}
+.ctl-tecs .g{width:auto;flex:1;display:flex;align-items:center;justify-content:center;gap:7px;padding:0 12px;font-size:15px;white-space:nowrap}.ctl-tecs .p{background:linear-gradient(180deg,#fff0c4,#e6b455);color:#1b1530}
+.ctl-cor{display:grid;gap:8px;width:min(420px,100%)}.ctl-cor label{display:grid;grid-template-columns:96px 1fr;align-items:center;gap:12px;font-weight:700}.ctl-am{display:block;height:64px;box-shadow:inset 0 0 0 2px rgba(255,255,255,.7)}
+.ctl-ens{width:min(520px,100%);text-align:center}.ctl-ens .ctl-p{margin:8px 0;font-size:22px;font-weight:800}.ctl-ens .ctl-n{margin:0 0 16px;color:#c6d0f0}.ctl-ens small{display:block;margin-top:14px;color:#c6d0f0}.ctl-bts{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+
+/* ajustes › controle */
+.ctl-cab{display:grid;grid-template-columns:minmax(0,230px) minmax(0,1fr);gap:20px;align-items:center;padding:4px 0 12px}.ctl-cab p{margin:0}.ctl-cab b{display:block;font-size:18px}.ctl-cab small{display:block;margin-top:4px;font-size:14px;line-height:1.4;color:var(--t2,#c6d0f0);overflow-wrap:anywhere}
+.ctl-des{width:100%;display:block}.ctl-des :is(circle,rect,path){fill:#26307a;stroke:#cdd6ff;stroke-width:1.6}.ctl-des .corpo{fill:rgba(34,44,112,.85)}.ctl-des text{fill:#fff;font-size:11px;stroke:none}.ctl-des .bola{fill:#cdd6ff}.ctl-des :is(g.ac>:is(circle,rect,path),.bola.ac){fill:#ffd35c;stroke:#fff}.ctl-des g.ac text{fill:#1b1530}
+.ctl-acoes{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:8px 0 12px}.ctl-acoes button{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:46px;padding:4px 14px;text-align:left;font-size:15px;font-weight:700;color:#dbe2ff;background:rgba(24,31,82,.72)}.ctl-acoes button i{font-style:normal;font-size:16px}.ctl-acoes button.ouve{background:rgba(120,88,24,.92);color:#ffe9b0}
+@media (max-width:640px){.ctl-acoes{grid-template-columns:1fr}.ctl-cab{grid-template-columns:1fr}.ctl-des{max-width:240px;margin:auto}}
+@media (max-width:1180px){.modo-controle .tl-dicas>span:nth-child(n+4){display:flex}.modo-controle .tl-dicas{gap:14px}}
+/* a ficha flutuante e a miniatura carregada não tapam os botões de baixo para quem anda pelo direcional */
+.modo-controle #telas>:is(.tl-dica,.tl-leva){pointer-events:none!important}
+.modo-controle #telas :is(button,input){scroll-margin:26px 8px}
