@@ -1,0 +1,10 @@
+/* Isekai Sandbox — nível Batata: a interface sem os enfeites que pesam em celular fraco e PC antigo */
+.simples *,.simples *::before,.simples *::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.simples #hud *{filter:none!important;box-shadow:none!important}
+.simples .painel{background:linear-gradient(160deg,#232c66,#10153a 60%,#24173f)}
+.simples .tl-fundo{background:rgba(10,13,42,.86)}
+.simples .slot img,.simples .slot canvas,.simples .di-livro,.simples .tl-ficha-i img{filter:none}
+.simples .fl-r canvas{animation:none}
+/* convite para o nível mais leve, na tela inicial */
+#sug{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:80;width:min(560px,calc(100vw - 24px));display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;padding:14px 18px;background:#141a48;border:1px solid #f3cf7a;color:#fff6d8;font:700 15px/1.4 "M PLUS Rounded 1c",system-ui,sans-serif}
+#sug p{margin:0;flex:1 1 260px}

@@ -1,0 +1,31 @@
+/* Isekai Sandbox — jogar junto: tela da sala, nomes sobre a cabeça e recados */
+.juntos > .painel { width: min(720px, 100%); max-height: calc(100vh - 28px); max-height: calc(100dvh - 28px); display: flex; flex-direction: column; padding: 26px 32px 20px }
+.recado > .painel { width: min(620px, 100%); max-height: calc(100vh - 28px); max-height: calc(100dvh - 28px); display: flex; flex-direction: column; padding: 24px 28px 18px }
+.juntos .conteudo { flex: 1; min-height: 0; padding: 16px 8px 6px 2px; display: grid; gap: 14px; align-content: start }
+.juntos footer, .recado footer { display: flex; justify-content: flex-end; padding-top: 14px }
+.jn-bloco { display: grid; gap: 10px; justify-items: start; padding-bottom: 18px } .jn-bloco + .jn-bloco { padding-top: 18px; border-top: 1px solid rgba(150, 166, 236, .22) }
+.juntos h3 { font: 400 22px/1.2 var(--f-titulo); color: #fff }
+.jn-sub { color: var(--texto2); font-size: 15px; line-height: 1.45; max-width: 60ch; text-wrap: pretty }
+.tt .jn-aviso { padding: 10px 14px; background: rgba(255, 178, 107, .16); color: #ffe0b8; font-size: 15px; line-height: 1.4; border-radius: 4px }
+.jn-passos { display: grid; gap: 8px; width: 100% } .jn-passos ol { margin: 0; padding: 0 0 0 26px; display: grid; gap: 8px; max-width: 58ch; font-size: 15.5px; line-height: 1.45 } .jn-passos li { padding-left: 4px } .jn-passos li::marker { color: var(--ouro2); font-weight: 800 }
+.jn-espera { font-size: 18px } .jn-barra { height: 8px; background: rgba(8, 11, 34, .7); overflow: hidden } .jn-barra u { display: block; height: 100%; background: linear-gradient(90deg, var(--ciano), #fff); transition: width .25s }
+.jn-cod { display: grid; gap: 4px } .jn-cod small { color: var(--texto2); font-size: 14px } .jn-cod .botao { justify-self: start; margin-top: 8px } .jn-cod strong { font: 400 clamp(38px, 7vh, 60px)/1.05 var(--f-titulo); color: var(--ouro2); user-select: text; -webkit-user-select: text }
+.jn-gente { list-style: none; margin: 0; padding: 0; width: 100%; display: grid } .jn-gente li { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 58px; padding: 6px 0; border-bottom: 1px solid rgba(150, 166, 236, .16) }
+.jn-gente span { min-width: 0 } .jn-gente b { display: block; font-weight: 800; font-size: 17px; overflow-wrap: anywhere } .jn-gente small { display: block; font-size: 14px; color: var(--texto2) }
+.jn-form { display: flex; gap: 10px; width: 100%; align-items: center } .jn-form .campo { flex: 1; min-width: 0; min-height: 44px } .juntos .jn-form .campo { max-width: 170px; text-transform: uppercase } .juntos .jn-form .campo::placeholder { text-transform: none }
+.jn-frases { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 16px 4px; min-height: 0; overflow: auto }
+
+#juntos-hud { position: fixed; inset: 0; pointer-events: none; z-index: 9; opacity: 0; visibility: hidden; font-family: var(--f-texto) } #juntos-hud.on { opacity: 1; visibility: visible }
+#juntos-hud [hidden] { display: none !important }
+.jn-nome { position: absolute; left: 0; top: 0; display: grid; justify-items: center; gap: 3px; will-change: transform; text-align: center }
+.jn-nome b { font-size: 15px; font-weight: 800; color: var(--cor); text-shadow: 0 0 4px #060a2a, 0 1px 3px #060a2a, 0 0 8px #060a2a; white-space: nowrap }
+.jn-nome i { width: 64px; height: 5px; background: rgba(6, 10, 36, .75); display: block } .jn-nome u { display: block; height: 100%; background: #86eba0 } .jn-nome.baixa u { background: #ff7a8a }
+.jn-nome p { display: none; margin: 0 0 4px; max-width: 240px; width: max-content; padding: 6px 12px; background: rgba(250, 246, 232, .95); color: #1a1f48; font-size: 14px; font-weight: 700; line-height: 1.3; border-radius: 10px; overflow-wrap: anywhere } .jn-nome.fala p { display: block }
+.jn-log { position: absolute; left: calc(20px + env(safe-area-inset-left, 0px)); bottom: 128px; width: min(360px, 42vw); display: flex; flex-direction: column; gap: 3px; max-height: 190px; overflow: hidden; justify-content: flex-end }
+.jn-log p { margin: 0; font-size: 14.5px; line-height: 1.35; color: #fff; text-shadow: 0 1px 3px #060a2a, 0 0 6px #060a2a; overflow-wrap: anywhere; transition: opacity .6s } .jn-log p.sis { color: #cfd8f8 } .jn-log p.velho { opacity: 0 } .jn-log.aberto p.velho { opacity: .75 }
+.jn-campo { position: absolute; left: calc(20px + env(safe-area-inset-left, 0px)); bottom: 88px; width: min(360px, 60vw); height: 36px; padding: 0 12px; border: 0; background: rgba(9, 12, 34, .86); color: #fff; font: 700 15px var(--f-texto); box-shadow: inset 0 -2px 0 var(--ouro); pointer-events: auto; user-select: text; -webkit-user-select: text } .jn-campo:focus { outline: 2px solid var(--ciano); outline-offset: 1px }
+body.modo-toque .jn-log { bottom: auto; top: calc(86px + env(safe-area-inset-top, 0px)); width: 36vw; max-height: 84px }
+@media (orientation: portrait) { body.modo-toque .jn-log { top: calc(290px + env(safe-area-inset-top, 0px)); width: 62vw; max-height: 100px } }
+@media (max-width: 620px) { .juntos > .painel, .recado > .painel { padding: 18px 16px 14px } .jn-form { flex-wrap: wrap } .juntos .jn-form .campo { max-width: none } .jn-frases { grid-template-columns: 1fr 1fr } }
+@media (max-height: 460px) { .juntos > .painel, .recado > .painel { padding: 12px 18px 10px } .juntos .conteudo { padding-top: 8px } .jn-frases { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 8px 4px } .recado footer { padding-top: 8px } .recado .titulo-tela { padding-bottom: 6px } }
+@media (prefers-reduced-motion: reduce) { .jn-log p, .jn-barra u { transition: none } }

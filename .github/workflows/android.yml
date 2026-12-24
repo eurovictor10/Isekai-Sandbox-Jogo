@@ -1,0 +1,29 @@
+name: Prova no Android
+on: { push: { branches: [prova] } }
+permissions: { contents: read }
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Permitir aceleração
+        run: |
+          nproc; free -m | head -2
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          npm install --no-audit --no-fund --no-save --prefix testes playwright-core@1.56.0
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: Nexus 4
+          ram-size: 4096M
+          cores: 4
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: API=34 timeout -k 5 840 node testes/android.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: android-34, path: "testes/saida/*.*", retention-days: 3 }
